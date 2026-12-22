@@ -1,0 +1,16 @@
+services:
+  pii-guardrail:
+    build:
+      context: .
+      args:
+        SPACY_MODEL_SIZE: ${SPACY_MODEL_SIZE:-lg}   # sm | md | lg
+    image: pii-guardrail:latest
+    container_name: pii-guardrail
+    ports:
+      - "${HOST_PORT:-47860}:47860"   # UI + API -> http://localhost:47860
+    environment:
+      DEFAULT_SCORE_THRESHOLD: "0.4"
+      MAX_UPLOAD_MB: "25"
+      WORKERS: "1"
+    restart: unless-stopped
+    mem_limit: 3g

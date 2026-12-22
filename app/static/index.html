@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sigilo.AI</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --text: #1d2330; --muted: #6b7385; --line: #e2e5ec;
+    --accent: #2f5bea; --accent-ink: #fff; --danger: #c0392b; --chip: #eef2ff; --mono-bg: #f3f4f7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151c; --card: #1a1e27; --text: #e6e8ee; --muted: #9aa2b4; --line: #2b3140;
+      --accent: #6d8dff; --accent-ink: #0d1020; --danger: #ff7b6b; --chip: #232a3d; --mono-bg: #151922;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p.sub { margin: 0 0 20px; color: var(--muted); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 12px; }
+  .tabs button { background: none; border: 1px solid var(--line); color: var(--text); padding: 8px 16px; border-radius: 8px; cursor: pointer; font: inherit; }
+  .tabs button.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  textarea { width: 100%; min-height: 200px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--mono-bg); color: var(--text); font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+  label.f { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+  select, input[type=text], input[type=number] { padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); font: inherit; }
+  .drop { border: 2px dashed var(--line); border-radius: 10px; padding: 32px 16px; text-align: center; color: var(--muted); cursor: pointer; }
+  .drop.over { border-color: var(--accent); color: var(--accent); }
+  .drop strong { color: var(--text); }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+  .btn { background: var(--accent); color: var(--accent-ink); border: 0; padding: 10px 18px; border-radius: 8px; cursor: pointer; font: inherit; font-weight: 600; }
+  .btn.secondary { background: none; color: var(--text); border: 1px solid var(--line); font-weight: 500; }
+  .btn:disabled { opacity: .5; cursor: wait; }
+  details summary { cursor: pointer; color: var(--muted); margin-top: 12px; }
+  .ents { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 4px 16px; margin-top: 8px; }
+  .ents h4 { grid-column: 1 / -1; margin: 10px 0 2px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .ents label { font-size: 14px; display: flex; gap: 6px; align-items: center; }
+  .status { color: var(--muted); font-size: 14px; }
+  .status.err { color: var(--danger); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .chip { background: var(--chip); padding: 2px 10px; border-radius: 999px; font-size: 13px; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td code { font-family: ui-monospace, Menlo, monospace; word-break: break-all; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Sigilo.AI</h1>
+  <p class="sub">Anonimiza dados pessoais (CPF, CNPJ, RG, CNH, nomes, e-mails, cartões, SSN, IBAN…) com LangChain + Microsoft Presidio.</p>
+
+  <section class="card">
+    <div class="tabs" role="tablist">
+      <button class="active" data-tab="text">Texto</button>
+      <button data-tab="file">Arquivo</button>
+    </div>
+
+    <div id="tab-text">
+      <textarea id="input" placeholder="Cole aqui o texto. Ex.: Meu nome é Maria Souza, CPF 529.982.247-25, moro na Rua das Flores, 100, CEP 01310-100. Telefone (11) 98765-4321, e-mail maria@exemplo.com.br"></textarea>
+    </div>
+
+    <div id="tab-file" class="hidden">
+      <div class="drop" id="drop">
+        <input type="file" id="file" hidden>
+        <p><strong>Clique ou arraste um arquivo aqui</strong></p>
+        <p id="file-name">.txt .md .csv .json .docx .pdf .xlsx …</p>
+      </div>
+    </div>
+
+    <div class="grid" style="margin-top:12px">
+      <label class="f">Idioma
+        <select id="language">
+          <option value="auto">Detectar automaticamente</option>
+          <option value="pt">Português</option>
+          <option value="en">Inglês</option>
+        </select>
+      </label>
+      <label class="f">Tratamento
+        <select id="operator">
+          <option value="replace">Rótulo (&lt;BR_CPF_1&gt;)</option>
+          <option value="mask">Máscara (***.***.***-**)</option>
+          <option value="redact">Remover ([REMOVIDO])</option>
+          <option value="hash">Hash (SHA-256)</option>
+          <option value="fake">Dados falsos (Faker)</option>
+        </select>
+      </label>
+      <label class="f">Confiança mínima
+        <input type="number" id="threshold" min="0" max="1" step="0.05" value="0.4">
+      </label>
+    </div>
+
+    <details>
+      <summary>Entidades e listas personalizadas</summary>
+      <div class="grid" style="margin-top:8px">
+        <label class="f">Sempre anonimizar (separe por vírgula)
+          <input type="text" id="deny" placeholder="Projeto Fênix, Cliente X">
+        </label>
+        <label class="f">Nunca anonimizar (separe por vírgula)
+          <input type="text" id="allow" placeholder="São Paulo, Brasil">
+        </label>
+      </div>
+      <div class="ents" id="ents"></div>
+    </details>
+
+    <div class="actions">
+      <button class="btn" id="run">Anonimizar</button>
+      <span class="status" id="status"></span>
+    </div>
+  </section>
+
+  <section class="card hidden" id="result">
+    <h3 style="margin-top:0">Resultado</h3>
+    <div class="chips" id="stats"></div>
+    <div id="result-text">
+      <textarea id="output" readonly></textarea>
+      <div class="actions">
+        <button class="btn secondary" id="copy">Copiar</button>
+        <button class="btn secondary" id="download-txt">Baixar .txt</button>
+      </div>
+    </div>
+    <div id="result-file" class="hidden">
+      <p id="file-msg"></p>
+      <a class="btn" id="download-file" href="#">Baixar arquivo tratado</a>
+    </div>
+    <div class="table-wrap" id="items-wrap">
+      <table>
+        <thead><tr><th>Tipo</th><th>Original</th><th>Substituído por</th><th>Score</th></tr></thead>
+        <tbody id="items"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let tab = "text", selectedFile = null, labels = {}, fileUrl = null;
+
+document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => {
+  document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("active", x === b));
+  tab = b.dataset.tab;
+  $("tab-text").classList.toggle("hidden", tab !== "text");
+  $("tab-file").classList.toggle("hidden", tab !== "file");
+});
+
+const drop = $("drop");
+drop.onclick = () => $("file").click();
+$("file").onchange = (e) => setFile(e.target.files[0]);
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); setFile(e.dataTransfer.files[0]); };
+function setFile(f) { if (!f) return; selectedFile = f; $("file-name").textContent = `${f.name} (${(f.size / 1024).toFixed(1)} KB)`; }
+
+async function loadEntities() {
+  const r = await fetch("/api/entities");
+  const data = await r.json();
+  const box = $("ents"); let group = null;
+  $("threshold").value = data.default_score_threshold;
+  for (const e of data.entities) {
+    labels[e.entity] = e.label;
+    if (e.group !== group) { group = e.group; box.insertAdjacentHTML("beforeend", `<h4>${group}</h4>`); }
+    box.insertAdjacentHTML("beforeend",
+      `<label title="${e.entity}"><input type="checkbox" value="${e.entity}" ${e.default ? "checked" : ""}> ${e.label}</label>`);
+  }
+}
+
+function options() {
+  return {
+    language: $("language").value,
+    operator: $("operator").value,
+    score_threshold: parseFloat($("threshold").value || "0.4"),
+    entities: [...document.querySelectorAll("#ents input:checked")].map((i) => i.value),
+    allow_list: $("allow").value.split(",").map((s) => s.trim()).filter(Boolean),
+    deny_list: $("deny").value.split(",").map((s) => s.trim()).filter(Boolean),
+  };
+}
+
+function setStatus(msg, err = false) { $("status").textContent = msg; $("status").classList.toggle("err", err); }
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function renderStats(stats) {
+  const entries = Object.entries(stats || {});
+  $("stats").innerHTML = entries.length
+    ? entries.map(([k, v]) => `<span class="chip">${esc(labels[k] || k)}: ${v}</span>`).join("")
+    : `<span class="chip">Nenhum dado pessoal encontrado</span>`;
+}
+
+$("run").onclick = async () => {
+  const opts = options();
+  $("run").disabled = true; setStatus("Processando…");
+  try {
+    if (tab === "text") {
+      if (!$("input").value.trim()) throw new Error("Digite ou cole um texto.");
+      const r = await fetch("/api/anonymize/text", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...opts, text: $("input").value }),
+      });
+      if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
+      const d = await r.json();
+      $("output").value = d.text;
+      renderStats(d.stats);
+      $("items").innerHTML = d.items.map((i) =>
+        `<tr><td>${esc(labels[i.entity_type] || i.entity_type)}</td><td><code>${esc(i.original)}</code></td><td><code>${esc(i.replacement)}</code></td><td>${i.score}</td></tr>`).join("");
+      $("result-text").classList.remove("hidden"); $("result-file").classList.add("hidden");
+      $("items-wrap").classList.toggle("hidden", !d.items.length);
+      setStatus(`Idioma: ${d.language} · ${d.items.length} ocorrência(s)`);
+    } else {
+      if (!selectedFile) throw new Error("Selecione um arquivo.");
+      const fd = new FormData();
+      fd.append("file", selectedFile);
+      fd.append("language", opts.language); fd.append("operator", opts.operator);
+      fd.append("score_threshold", opts.score_threshold);
+      fd.append("entities", opts.entities.join(","));
+      fd.append("allow_list", opts.allow_list.join(",")); fd.append("deny_list", opts.deny_list.join(","));
+      const r = await fetch("/api/anonymize/file", { method: "POST", body: fd });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+      const blob = await r.blob();
+      const cd = r.headers.get("Content-Disposition") || "";
+      const name = decodeURIComponent((cd.match(/filename\*=UTF-8''([^;]+)/) || [])[1] || "anonimizado");
+      const summary = JSON.parse(r.headers.get("X-PII-Summary") || "{}");
+      if (fileUrl) URL.revokeObjectURL(fileUrl);
+      fileUrl = URL.createObjectURL(blob);
+      const a = $("download-file"); a.href = fileUrl; a.download = name;
+      $("file-msg").textContent = `${name} — ${summary.entities_found ?? 0} ocorrência(s) tratada(s).`;
+      renderStats(summary.stats);
+      $("result-text").classList.add("hidden"); $("result-file").classList.remove("hidden");
+      $("items-wrap").classList.add("hidden");
+      setStatus(`Idioma(s): ${(summary.languages || []).join(", ") || "-"}`);
+    }
+    $("result").classList.remove("hidden");
+  } catch (e) {
+    setStatus(e.message, true);
+  } finally {
+    $("run").disabled = false;
+  }
+};
+
+$("copy").onclick = () => navigator.clipboard.writeText($("output").value).then(() => setStatus("Copiado!"));
+$("download-txt").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([$("output").value], { type: "text/plain" }));
+  a.download = "texto_anonimizado.txt"; a.click();
+};
+
+loadEntities().catch(() => setStatus("Não foi possível carregar as entidades. A API está no ar?", true));
+</script>
+</body>
+</html>
